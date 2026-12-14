@@ -5,7 +5,7 @@ import { esc } from '../core/ui.js';
 import { fx } from '../core/fx.js';
 import { sfx } from '../core/sfx.js';
 import { precompile } from '../core/tw.js';
-import { SHADES, HUES, ALPHAS, PLAN, MODE_TEXT, TIPS, QUIPS } from '../../data/patchjob.js';
+import { SHADES, HUES, ALPHAS, PLAN, BASIC_HUES, MODE_TEXT, TIPS, QUIPS, shadeWord } from '../../data/patchjob.js';
 
 export const meta = { stats: [{ id: 'score', label: 'Score' }, { id: 'streak', label: 'Streak' }, { id: 'lives', label: 'Lives' }] };
 
@@ -30,10 +30,11 @@ function distance(a, b, keys) {
 
 // Builds one round from a line of the plan: the wall's mix and where the player's sliders start.
 function build(plan, usedHues) {
-    let hue = between(0, HUES.length - 1);
-    for (let tries = 0; tries < 20 && usedHues.includes(hue); tries++) hue = between(0, HUES.length - 1);
+    const pool = plan.pool === 'basic' ? BASIC_HUES.map(name => HUES.indexOf(name)) : HUES.map((_, index) => index);
+    let hue = pick(pool);
+    for (let tries = 0; tries < 20 && usedHues.includes(hue); tries++) hue = pick(pool);
     usedHues.push(hue);
-    if (usedHues.length > 8) usedHues.shift();
+    if (usedHues.length > 5) usedHues.shift();
     const tunes = key => plan.sliders.includes(key);
     const target = { hue, shade: tunes('shade') ? between(1, 9) : between(4, 6), alpha: tunes('alpha') ? between(1, 8) : ALPHAS.length - 1 };
     const start = { ...target };
@@ -57,7 +58,8 @@ export default async function patchjob(shell, game, api) {
       <p data-mode class="min-w-0 text-sm font-semibold text-slate-200 sm:text-lg"></p>
       <span class="flex w-12 shrink-0 justify-end"><span data-mult class="rounded-full bg-neon-violet/20 px-2.5 py-0.5 text-xs font-bold text-neon-violet">x1</span></span>
     </div>
-    <div class="mt-2.5 flex justify-center">
+    <div data-lesson class="mt-2 flex min-h-11 items-start justify-center gap-3 opacity-0 transition-opacity duration-300"></div>
+    <div class="mt-1.5 flex justify-center">
       <div class="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
         <div data-light class="mx-auto h-full w-full origin-center rounded-full bg-neon-violet shadow-[0_0_14px_rgba(164,139,255,0.9)]"></div>
       </div>
@@ -82,7 +84,10 @@ export default async function patchjob(shell, game, api) {
       <code data-readout class="font-mono text-xl font-black text-white sm:text-2xl"></code>
     </div>
     <div data-sliders class="mt-1.5 flex flex-col gap-2"></div>
-    <button data-paint class="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-neon-violet font-display text-base font-black tracking-wide text-void-950 outline-0 transition-transform duration-100 active:scale-[0.97] disabled:opacity-40">PAINT IT <kbd class="rounded bg-black/20 px-1.5 text-xs">Enter</kbd></button>
+    <div class="mt-3 flex gap-2">
+      <button data-hint class="flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-neon-gold/50 bg-neon-gold/10 px-4 text-sm font-bold text-neon-gold outline-0 transition-transform duration-100 active:scale-[0.97] disabled:opacity-30">&#128161; Hint</button>
+      <button data-paint class="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-neon-violet font-display text-base font-black tracking-wide text-void-950 outline-0 transition-transform duration-100 active:scale-[0.97] disabled:opacity-40">PAINT IT <kbd class="hidden rounded bg-black/20 px-1.5 text-xs font-bold sm:inline">Enter</kbd></button>
+    </div>
   </div>
 </div>`;
     const $ = selector => shell.body.querySelector(selector);
@@ -94,6 +99,8 @@ export default async function patchjob(shell, game, api) {
     const verdict = $('[data-verdict]');
     const sliders = $('[data-sliders]');
     const paintButton = $('[data-paint]');
+    const hintButton = $('[data-hint]');
+    const lesson = $('[data-lesson]');
     const light = $('[data-light]');
     const { holder } = await precompile(HUES.flatMap(hue => SHADES.map(shade => `bg-${hue}-${shade}`)));
 
@@ -146,6 +153,7 @@ export default async function patchjob(shell, game, api) {
   </div>
   <div data-track class="relative mt-1 flex ${locked ? 'pointer-events-none h-6 opacity-60' : 'h-11 cursor-ew-resize'} touch-none overflow-hidden rounded-xl ring-1 ring-white/15" ${key === 'alpha' ? `style="${CHECKER}"` : ''}>
     ${segments}
+    <span data-bracket class="pointer-events-none absolute inset-y-0 hidden rounded-lg border-2 border-dashed border-neon-gold"></span>
     <span data-ghost class="pointer-events-none absolute inset-y-0 hidden rounded-lg border-4 border-neon-lime shadow-[inset_0_0_0_2px_rgba(0,0,0,0.75)]"></span>
     <span data-thumb class="pointer-events-none absolute inset-y-0 rounded-lg border-4 border-white shadow-[inset_0_0_0_2px_rgba(0,0,0,0.75)]"></span>
   </div>
@@ -163,8 +171,11 @@ export default async function patchjob(shell, game, api) {
             const count = STEPS[key].length;
             box.querySelectorAll('[data-seg]').forEach((segment, index) => {
                 const at = { ...mix, [key]: index };
-                segment.className = `h-full flex-1 ${solid(at)}`;
+                // The numbers sit on the track so the scale (light to dark, thin to solid) is learnt by looking.
+                const label = key === 'shade' ? `${SHADES[index]}` : key === 'alpha' ? `${ALPHAS[index]}` : '';
+                segment.className = `flex h-full flex-1 items-center justify-center text-[10px] font-bold ${key === 'shade' && index < 5 ? 'text-black/55' : 'text-white/85'} ${solid(at)}`;
                 segment.style.opacity = key === 'alpha' ? `${ALPHAS[index] / 100}` : '';
+                segment.textContent = label;
             });
             const thumb = box.querySelector('[data-thumb]');
             thumb.style.left = `${mix[key] / count * 100}%`;
@@ -185,19 +196,54 @@ export default async function patchjob(shell, game, api) {
         draw();
     }
 
+    // The class in its parts, each with what it means. Shown up front in the learning rounds and after every round.
+    function showLesson(target) {
+        const part = (text, note) => `<div class="min-w-0 text-center"><div class="font-mono text-sm font-black text-white">${esc(text)}</div><div class="text-[10px] leading-tight text-slate-400">${esc(note)}</div></div>`;
+        lesson.innerHTML = [
+            part('bg-', 'background'),
+            part(HUES[target.hue], 'hue'),
+            part(`${SHADES[target.shade]}`, shadeWord(SHADES[target.shade])),
+            ALPHAS[target.alpha] < 100 ? part(`/${ALPHAS[target.alpha]}`, `${ALPHAS[target.alpha]}% paint`) : ''
+        ].join('<span class="pt-0.5 text-slate-600">&middot;</span>').replace(/(<span class="pt-0.5 text-slate-600">&middot;<\/span>)$/, '');
+        lesson.style.opacity = '1';
+    }
+
+    // A hint brackets a few steps of each slider that holds the answer. It halves the points.
+    function hint() {
+        if (!live() || round.hinted || round.plan.named) return;
+        round.hinted = true;
+        hintButton.disabled = true;
+        for (const key of round.plan.sliders) {
+            const width = key === 'hue' ? 4 : 3;
+            const count = STEPS[key].length;
+            const low = Math.max(0, Math.min(count - width, round.target[key] - between(0, width - 1)));
+            const band = sliders.querySelector(`[data-slider="${key}"] [data-bracket]`);
+            band.style.left = `${low / count * 100}%`;
+            band.style.width = `${width / count * 100}%`;
+            band.classList.remove('hidden');
+        }
+        sfx.lock();
+        $('[data-mode]').textContent = 'The answer is inside the gold bracket. Half points.';
+    }
+
     function nextRound() {
         if (ended) return;
         roundIndex++;
         if (roundIndex >= rounds.length || lives <= 0) return finish();
         round = { ...rounds[roundIndex], done: false };
-        round.total = round.time + (firstPlay ? 3 : 0);
+        round.total = round.time + (firstPlay ? 6 : 0);
         round.left = round.total;
         round.tick = 0;
         mix = { ...round.start };
         focus = round.plan.sliders[0];
         drag = null;
         $('[data-round]').textContent = `${roundIndex + 1}/${rounds.length}`;
-        $('[data-mode]').textContent = MODE_TEXT[round.mode];
+        $('[data-mode]').textContent = round.plan.named ? MODE_TEXT.named : MODE_TEXT[round.mode];
+        hintButton.classList.toggle('hidden', !!round.plan.named);
+        hintButton.disabled = false;
+        round.hinted = false;
+        lesson.style.opacity = '0';
+        if (round.plan.named) showLesson(round.target);
         targetLayer.className = `absolute inset-0 ${solid(round.target)}`;
         targetLayer.style.opacity = `${ALPHAS[round.target.alpha] / 100}`;
         tape.style.opacity = '1';
@@ -227,6 +273,7 @@ export default async function patchjob(shell, game, api) {
         round.done = true;
         drag = null;
         paintButton.disabled = true;
+        hintButton.disabled = true;
         const keys = round.plan.sliders;
         const off = distance(mix, round.target, keys);
         const wallClass = full(round.target);
@@ -247,7 +294,7 @@ export default async function patchjob(shell, game, api) {
             streak++;
             bestStreak = Math.max(bestStreak, streak);
             exactCount++;
-            const gained = Math.round((150 + 100 * Math.max(0, round.left / round.total)) * multiplier());
+            const gained = Math.round((150 + 100 * Math.max(0, round.left / round.total)) * multiplier() * (round.hinted ? 0.5 : 1));
             score += gained;
             sfx.hit(Math.min(streak, 7));
             if (streak % 3 === 0) sfx.perfect();
@@ -262,7 +309,7 @@ export default async function patchjob(shell, game, api) {
             head = '<span class="font-black tracking-widest text-neon-lime">SEAMLESS</span>';
             body = `${answer} <span class="text-slate-500">=</span> <span class="font-mono text-xs text-slate-300">${esc(color)}</span><br>${esc(pick(QUIPS.exact))}`;
         } else {
-            const close = off === 1;
+            const close = off <= keys.length;
             streak = 0;
             if (close) {
                 closeCount++;
@@ -276,16 +323,17 @@ export default async function patchjob(shell, game, api) {
                 shell.bump('lives');
             }
             $('[data-tag]').textContent = mine;
-            review.push({ q: `Match the wall. ${MODE_TEXT[round.mode]}`, a: wallClass, note: `You painted ${mine}. ${wrong.map(key => TIPS[key]).join(' ')}` });
-            head = close ? '<span class="font-black tracking-widest text-neon-gold">ONE STEP OFF</span>' : `<span class="font-black tracking-widest text-neon-pink">${late ? 'TOO SLOW' : 'IT SHOWS'}</span>`;
+            review.push({ q: `Match the wall. ${MODE_TEXT[round.mode]}`, a: wallClass, note: `You painted ${mine}. ${wrong.map(key => TIPS[key]).join(' ')} ${HUES[round.target.hue]} is the hue, ${SHADES[round.target.shade]} is ${shadeWord(SHADES[round.target.shade])}.` });
+            head = close ? '<span class="font-black tracking-widest text-neon-gold">CLOSE</span>' : `<span class="font-black tracking-widest text-neon-pink">${late ? 'TOO SLOW' : 'IT SHOWS'}</span>`;
             body = `The wall is ${answer}. ${esc(pick(close ? QUIPS.close : late ? QUIPS.slow : QUIPS.miss))}<br><span class="text-slate-400">${esc(TIPS[wrong[0]])}</span>`;
         }
+        showLesson(round.target);
         $('[data-mode]').innerHTML = head;
         verdict.innerHTML = body;
         verdict.classList.remove('hidden');
         verdict.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
         updateStats();
-        after(off === 0 ? 1.6 : 3, nextRound);
+        after(off === 0 ? 2.6 : 4.5, nextRound);
     }
 
     const indexAt = (track, key, clientX) => {
@@ -318,7 +366,8 @@ export default async function patchjob(shell, game, api) {
         else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             focus = keys[(keys.indexOf(focus) + (event.key === 'ArrowUp' ? keys.length - 1 : 1)) % keys.length];
             draw();
-        } else if (event.key === 'Enter' || event.key === ' ') paint();
+        } else if (event.key === 'h' || event.key === 'H') hint();
+        else if (event.key === 'Enter' || event.key === ' ') paint();
         else return;
         event.preventDefault();
     };
@@ -328,6 +377,7 @@ export default async function patchjob(shell, game, api) {
     sliders.addEventListener('pointerup', onUp);
     sliders.addEventListener('pointercancel', onUp);
     paintButton.addEventListener('click', onPaint);
+    hintButton.addEventListener('click', hint);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
 
@@ -341,10 +391,10 @@ export default async function patchjob(shell, game, api) {
         if (ended) return;
         ended = true;
         const survived = lives > 0;
-        const stars = survived && exactCount >= rounds.length - 2 ? 3 : survived ? 2 : exactCount + closeCount >= 6 ? 1 : 0;
+        const stars = survived && exactCount >= rounds.length - 4 ? 3 : survived ? 2 : exactCount + closeCount >= 6 ? 1 : 0;
         finished({
             won: stars > 0, score, stars,
-            lines: [['Seamless', `${exactCount} / ${rounds.length}`], ['One step off', `${closeCount}`], ['Best streak', `${bestStreak}`], ['Lives left', `${Math.max(0, lives)} / ${LIVES}`], ['Stars', `finish: 2 · ${rounds.length - 2} seamless: 3`]],
+            lines: [['Seamless', `${exactCount} / ${rounds.length}`], ['Close', `${closeCount}`], ['Best streak', `${bestStreak}`], ['Lives left', `${Math.max(0, lives)} / ${LIVES}`], ['Stars', `finish: 2 · ${rounds.length - 4} seamless: 3`]],
             review
         });
     }

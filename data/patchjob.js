@@ -8,23 +8,32 @@ export const HUES = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emera
 export const ALPHAS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 
 // sliders: what the player tunes; show: the sliders on screen (the others are locked on the right value).
+// pool: 'basic' draws the wall's hue from eight easy-to-tell hues, 'all' from every one on the slider.
+// named: the wall's class is spelled out above it (the first rounds teach the names; the rest test them).
 // time is in seconds; a first play gets a little more.
 export const PLAN = [
-    { mode: 'shade', sliders: ['shade'], show: ['hue', 'shade'], time: 12 },
-    { mode: 'shade', sliders: ['shade'], show: ['hue', 'shade'], time: 11 },
-    { mode: 'shade', sliders: ['shade'], show: ['hue', 'shade'], time: 10 },
-    { mode: 'hue', sliders: ['hue'], show: ['hue', 'shade'], time: 11 },
-    { mode: 'hue', sliders: ['hue'], show: ['hue', 'shade'], time: 10 },
-    { mode: 'both', sliders: ['hue', 'shade'], show: ['hue', 'shade'], time: 13 },
-    { mode: 'both', sliders: ['hue', 'shade'], show: ['hue', 'shade'], time: 12 },
-    { mode: 'both', sliders: ['hue', 'shade'], show: ['hue', 'shade'], time: 11 },
-    { mode: 'alpha', sliders: ['alpha'], show: ['shade', 'alpha'], time: 11 },
-    { mode: 'glass', sliders: ['shade', 'alpha'], show: ['shade', 'alpha'], time: 13 },
-    { mode: 'boss', sliders: ['hue', 'shade', 'alpha'], show: ['hue', 'shade', 'alpha'], time: 16 },
-    { mode: 'boss', sliders: ['hue', 'shade', 'alpha'], show: ['hue', 'shade', 'alpha'], time: 14 }
+    { mode: 'shade', sliders: ['shade'], show: ['hue', 'shade'], pool: 'basic', named: true, time: 24 },
+    { mode: 'shade', sliders: ['shade'], show: ['hue', 'shade'], pool: 'basic', named: true, time: 22 },
+    { mode: 'shade', sliders: ['shade'], show: ['hue', 'shade'], pool: 'basic', time: 20 },
+    { mode: 'hue', sliders: ['hue'], show: ['hue', 'shade'], pool: 'basic', named: true, time: 22 },
+    { mode: 'hue', sliders: ['hue'], show: ['hue', 'shade'], pool: 'basic', time: 20 },
+    { mode: 'hue', sliders: ['hue'], show: ['hue', 'shade'], pool: 'all', time: 20 },
+    { mode: 'both', sliders: ['hue', 'shade'], show: ['hue', 'shade'], pool: 'basic', time: 24 },
+    { mode: 'both', sliders: ['hue', 'shade'], show: ['hue', 'shade'], pool: 'all', time: 22 },
+    { mode: 'alpha', sliders: ['alpha'], show: ['shade', 'alpha'], pool: 'all', named: true, time: 22 },
+    { mode: 'glass', sliders: ['shade', 'alpha'], show: ['shade', 'alpha'], pool: 'all', time: 24 },
+    { mode: 'boss', sliders: ['hue', 'shade', 'alpha'], show: ['hue', 'shade', 'alpha'], pool: 'all', time: 30 },
+    { mode: 'boss', sliders: ['hue', 'shade', 'alpha'], show: ['hue', 'shade', 'alpha'], pool: 'all', time: 28 }
 ];
 
+// The eight hues that are easy to tell apart, used while the names are still new.
+export const BASIC_HUES = ['red', 'orange', 'yellow', 'green', 'sky', 'violet', 'pink', 'teal'];
+
+// What a shade number means, for the lesson under every round.
+export const shadeWord = shade => shade <= 100 ? 'almost white' : shade === 200 ? 'pastel' : shade <= 400 ? 'light' : shade === 500 ? 'the base colour' : shade <= 700 ? 'strong' : shade <= 900 ? 'dark' : 'almost black';
+
 export const MODE_TEXT = {
+    named: 'Learning round: match the class shown below.',
     shade: 'Slide the shade until the patch vanishes.',
     hue: 'Right shade, wrong hue. Fix the hue.',
     both: 'Hue and shade are both off.',
