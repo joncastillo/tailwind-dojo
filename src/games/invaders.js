@@ -66,18 +66,18 @@ export default async function invaders(shell, game, api) {
     const pack = PACKS[game.pack];
     const learning = !api.stars(game.id);
     // Typing on a phone keyboard is much slower than on real keys: everything falls slower and arrives further apart.
-    const pace = matchMedia('(pointer: coarse)').matches ? 1.8 : 1;
+    const pace = matchMedia('(pointer: coarse)').matches ? 2.4 : 1;
     const props = ([q, , explicit]) => (explicit || (isCss(q) ? propsInCss(q).filter(prop => PROPS.includes(prop)) : null));
 
     shell.body.innerHTML = `
 <div data-sky class="isolate absolute inset-0 overflow-hidden bg-void-950">
   <div class="pointer-events-none absolute inset-0 bg-linear-to-b from-void-950/50 via-transparent to-void-950/60"></div>
   <canvas data-rain-back aria-hidden="true" class="pointer-events-none absolute inset-0 size-full"></canvas>
-  <div data-arena class="absolute inset-x-0 top-0 bottom-36"></div>
-  <div data-shield class="absolute inset-x-0 bottom-36 h-px bg-linear-to-r from-transparent via-neon-pink to-transparent opacity-70 shadow-[0_0_12px_2px_rgba(255,79,216,0.5)]"></div>
-  <p class="absolute bottom-37 left-4 text-xs font-bold tracking-[0.3em] text-neon-pink/80 uppercase">Shield line</p>
-  <div data-cannon class="absolute bottom-20 left-1/2 -translate-x-1/2">
-    <img src="/art/sprite-turret.webp" alt="" draggable="false" class="invader-sprite h-32 w-32 max-w-none drop-shadow-[0_0_18px_rgba(94,242,255,0.6)]">
+  <div data-arena class="absolute inset-x-0 top-0" style="bottom:144px"></div>
+  <div data-cannon class="absolute -translate-x-1/2" style="bottom:80px;left:50%">
+    <div data-pivot style="transform-origin:50% 82%">
+      <img data-gun src="/art/sprite-turret.webp" alt="" draggable="false" class="invader-sprite h-32 w-32 max-w-none drop-shadow-[0_0_18px_rgba(94,242,255,0.6)]">
+    </div>
   </div>
   <div data-booms class="pointer-events-none absolute inset-0 z-[5] overflow-hidden"></div>
   <canvas data-rain-front aria-hidden="true" class="pointer-events-none absolute inset-0 z-[3] size-full"></canvas>
@@ -98,18 +98,24 @@ export default async function invaders(shell, game, api) {
     const input = shell.body.querySelector('[data-input]');
     const bar = shell.body.querySelector('[data-bar]');
     const cannon = shell.body.querySelector('[data-cannon]');
-    const shieldLine = shell.body.querySelector('[data-shield]');
+    const pivot = shell.body.querySelector('[data-pivot]');
+    const gun = shell.body.querySelector('[data-gun]');
     const boomLayer = shell.body.querySelector('[data-booms]');
     // The sky over the district: the storm plate (the shader's own rain is off), with rendered rain layered over it.
     const sky = createRain(skyEl, { url: `/art/game-invaders${innerWidth / innerHeight < 0.9 ? '-tall' : ''}.webp`, drops: 0, rain: 0 });
     const rain = rainLayers(shell.body.querySelector('[data-rain-back]'), shell.body.querySelector('[data-rain-front]'), () => shell.paused && !shell.over,
-        () => [shell.body.querySelector('[data-shield]').offsetTop - 56, shell.body.querySelector('[data-bar]').offsetTop - 4]);
+        () => [arena.offsetTop + arena.offsetHeight - 56, bar.offsetTop - 4]);
     // The enemies are 8-frame Blender sprite sheets shown as CSS backgrounds; fetch them, and the explosions, before the first spawn.
     for (const name of ['drone', 'boss', 'scout', 'heavy', 'weaver']) new Image().src = `/art/sprite-${name}-sheet.webp`;
     for (const boom of Object.values(BOOMS)) new Image().src = boom.url;
     // On a touch screen the system keyboard would push the page up and squeeze the playfield, so it never opens
     // (inputmode none). A translucent keyboard drawn over the bottom of the playfield types into the same input.
-    const touchKeys = matchMedia('(pointer: coarse)').matches ? screenKeyboard(skyEl, input, bar) : null;
+    // The playfield ends just above the typing bar (and the keys, on a touch screen); the cannon stands on that floor.
+    const setFloor = px => {
+        arena.style.bottom = `${px}px`;
+        cannon.style.bottom = `${px - 64}px`;
+    };
+    const touchKeys = matchMedia('(pointer: coarse)').matches ? screenKeyboard(skyEl, input, bar, setFloor) : null;
     const lastShot = shell.body.querySelector('[data-last]');
     const banner = shell.body.querySelector('[data-wave]');
 
@@ -164,10 +170,72 @@ export default async function invaders(shell, game, api) {
         boomLayer.append(el);
         el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }).onfinish = () => el.remove();
     }
-    function muzzle() {
+    // ---- the cannon: it slides under what it will fire at, turns its barrel to it, and kicks back when it fires.
+    // While you type it follows the lowest craft (the one that will land first); idle, it scans slowly.
+    const aim = { x: skyEl.clientWidth / 2, angle: 0, tx: skyEl.clientWidth / 2, ta: 0, hold: 0, time: 0 };
+    const MAX_TURN = 40;
+    function aimFor(point) {
+        const sky = skyEl.getBoundingClientRect();
         const rect = cannon.getBoundingClientRect();
-        explode('hit', rect.left + rect.width / 2, rect.top + rect.height * 0.14, 84);
+        const home = sky.width / 2;
+        const x = Math.min(sky.width - 70, Math.max(70, home + (point.x - sky.left - home) * 0.6));
+        const baseY = rect.top + rect.height * 0.82;
+        const angle = Math.atan2(point.x - (sky.left + x), Math.max(40, baseY - point.y)) * 180 / Math.PI;
+        return { x, angle: Math.max(-MAX_TURN, Math.min(MAX_TURN, angle)) };
     }
+    function applyCannon(sway = 0) {
+        cannon.style.left = `${aim.x}px`;
+        pivot.style.transform = `rotate(${aim.angle + sway}deg)`;
+    }
+    function barrelTip() {
+        const rect = cannon.getBoundingClientRect();
+        const radians = aim.angle * Math.PI / 180;
+        const length = rect.height * 0.72;
+        return { x: rect.left + rect.width / 2 + Math.sin(radians) * length, y: rect.top + rect.height * 0.82 - Math.cos(radians) * length, radians };
+    }
+    function lowestTarget() {
+        const enemy = enemies.filter(item => !item.dead).sort((a, b) => b.y - a.y)[0];
+        return boss && (!enemy || boss.y > enemy.y) ? boss.el.firstElementChild : enemy?.sprite || null;
+    }
+    // Turns at once to a craft and kicks back; returns where the shot leaves the barrel.
+    function fireAt(element, dud = false) {
+        const turn = aimFor(fx.center(element));
+        Object.assign(aim, { x: turn.x, angle: turn.angle, tx: turn.x, ta: turn.angle, hold: 0.6 });
+        applyCannon();
+        gun.animate([
+            { transform: 'translateY(0) scale(1)', filter: 'drop-shadow(0 0 18px rgba(94,242,255,0.6))' },
+            { transform: `translateY(${dud ? 6 : 15}px) scale(${dud ? 0.97 : 0.93}, ${dud ? 0.97 : 0.9})`, filter: `drop-shadow(0 0 ${dud ? 12 : 42}px rgba(${dud ? '150,160,180' : '255,255,255'},0.95))`, offset: 0.16 },
+            { transform: 'translateY(0) scale(1)', filter: 'drop-shadow(0 0 18px rgba(94,242,255,0.6))' }
+        ], { duration: dud ? 200 : 300, easing: 'cubic-bezier(.2,.8,.25,1)' });
+        const tip = barrelTip();
+        const direction = -Math.PI / 2 + tip.radians;
+        if (dud) fx.burst(tip.x, tip.y, { count: 8, colors: ['#9aa4bd', '#5d6784'], speed: 260, size: 2, gravity: 400, life: 0.5, kind: 'spark', from: direction - 0.5, arc: 1 });
+        else {
+            explode('hit', tip.x, tip.y, 84);
+            fx.burst(tip.x, tip.y, { count: 12, colors: ['#ffffff', '#5ef2ff', '#ffd24a'], speed: 560, size: 2.4, gravity: 120, life: 0.4, kind: 'spark', from: direction - 0.4, arc: 0.8 });
+        }
+        return tip;
+    }
+    const tickCannon = dt => {
+        aim.time += dt;
+        aim.hold -= dt;
+        let sway = 0;
+        if (aim.hold <= 0) {
+            const target = lowestTarget();
+            if (target) {
+                const turn = aimFor(fx.center(target));
+                aim.tx = turn.x;
+                aim.ta = turn.angle;
+            } else {
+                aim.tx = skyEl.clientWidth / 2;
+                aim.ta = 0;
+                sway = Math.sin(aim.time * 0.9) * 5;
+            }
+        }
+        aim.x += (aim.tx - aim.x) * Math.min(1, dt * 7);
+        aim.angle += (aim.ta - aim.angle) * Math.min(1, dt * 9);
+        applyCannon(sway);
+    };
     shell.onCleanup = () => {
         sky.destroy();
         rain.destroy();
@@ -266,21 +334,19 @@ export default async function invaders(shell, game, api) {
   </div>
 </div>`);
         arena.append(el);
-        boss = { el, y: -260, fall: 46 * pace, lines: lines.map(entry => ({ q: entry[0], answer: entry[1], props: props(entry), dead: false })) };
+        boss = { el, y: -260, fall: 46 * Math.min(pace, 2), lines: lines.map(entry => ({ q: entry[0], answer: entry[1], props: props(entry), dead: false })) };
         total += lines.length;
     }
 
-    function reward(progress, target, points = 1) {
+    function reward(progress, target, tip, points = 1) {
         const gained = Math.round((100 + 150 * (1 - progress)) * (1 + Math.min(combo, 20) * 0.1) * points);
         score += gained;
         combo++;
         hits++;
         bestCombo = Math.max(bestCombo, combo);
         sfx.hit(Math.min(combo, 7));
-        const from = fx.center(cannon);
         const to = fx.center(target);
-        fx.beam(from.x, from.y - 20, to.x, to.y, combo > 5 ? '#ffd24a' : '#5ef2ff');
-        muzzle();
+        fx.beam(tip.x, tip.y, to.x, to.y, combo > 5 ? '#ffd24a' : '#5ef2ff');
         fx.text(to.x, to.y - 10, `+${gained}`, combo > 5 ? '#ffd24a' : '#5ef2ff', 24 + Math.min(combo, 10));
         if (combo > 1 && combo % 5 === 0) fx.text(window.innerWidth / 2, window.innerHeight * 0.4, `${combo} COMBO!`, '#ff4fd8', 48, 1.2);
         sfx.boom();
@@ -316,12 +382,15 @@ export default async function invaders(shell, game, api) {
         // It may have crashed or been hit while the shot was being judged.
         if (matched && (matched.line.dead || matched.enemy?.dead)) return;
         if (!matched) {
+            const aimed = lowestTarget();
+            if (aimed) fireAt(aimed, true);
             combo = 0;
             sfx.miss();
             fx.shake(input.parentElement, 6);
             updateStats();
             return;
         }
+        const tip = fireAt(matched.kind === 'enemy' ? matched.enemy.sprite : boss.el.firstElementChild);
         if (matched.kind === 'enemy') {
             const { enemy, line } = matched;
             const kind = KINDS[enemy.kind];
@@ -330,23 +399,26 @@ export default async function invaders(shell, game, api) {
             const progress = Math.max(0, enemy.y) / arena.clientHeight;
             if (enemy.lines.every(item => item.dead)) {
                 enemy.dead = true;
-                reward(progress, enemy.sprite, kind.points);
+                reward(progress, enemy.sprite, tip, kind.points);
                 const { x, y } = fx.center(enemy.sprite);
                 const size = Math.max(170, enemy.sprite.offsetWidth * 1.6) * kind.boom;
                 explode('drone', x, y, size);
                 if (enemy.kind === 'heavy') explode('drone', x + size * 0.18, y - size * 0.06, size * 0.55, 110);
                 flash(x, y, 260 * kind.boom);
+                fx.blast(x, y, kind.boom);
+                if (enemy.kind === 'heavy') fx.blast(x + size * 0.18, y - size * 0.06, 0.6);
                 fx.shake(arena, enemy.kind === 'heavy' ? 7 : 4);
                 // The craft vanishes under the fireball; its prompt bubble fades out.
                 enemy.sprite.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, delay: 40, fill: 'forwards' });
                 enemy.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in' }).onfinish = () => enemy.el.remove();
             } else {
                 // Armour hit: sparks off the hull, the line is struck, the next one takes over the hint.
-                reward(progress, node, kind.points);
+                reward(progress, node, tip, kind.points);
                 strike(node);
                 const { x, y } = fx.center(enemy.sprite);
                 explode('hit', x + (Math.random() - 0.5) * 40, y, 130);
                 flash(x, y, 140, '255,170,90', 0.35);
+                fx.blast(x, y, 0.45);
                 fx.shake(enemy.sprite, 6);
                 const hint = enemy.el.querySelector('[data-hint]');
                 if (enemy.hinted) hint.textContent = masked(liveLine(enemy).answer);
@@ -357,10 +429,11 @@ export default async function invaders(shell, game, api) {
             line.dead = true;
             const node = boss.el.querySelector(`[data-line="${boss.lines.indexOf(line)}"]`);
             strike(node);
-            reward(Math.max(0, boss.y) / arena.clientHeight, node);
+            reward(Math.max(0, boss.y) / arena.clientHeight, node, tip);
             const sprite = fx.center(boss.el.firstElementChild);
             explode('hit', sprite.x + (Math.random() - 0.5) * 140, sprite.y + (Math.random() - 0.3) * 40, 150);
             flash(sprite.x, sprite.y, 200, '255,170,90', 0.35);
+            fx.blast(sprite.x, sprite.y, 0.6);
             fx.shake(boss.el, 8);
         }
     }
@@ -434,12 +507,13 @@ export default async function invaders(shell, game, api) {
     showBanner(`Wave 1 of ${WAVES.length}`);
 
     api.loop(dt => {
+        tickCannon(dt);
         const height = arena.clientHeight;
         if (phase === 'wave') {
             const wave = WAVES[waveIndex];
             timer -= dt;
             const alive = enemies.filter(enemy => !enemy.dead).length;
-            if (spawned < wave.kinds.length && timer <= 0 && alive < (pace > 1 ? Math.max(2, wave.alive - 1) : wave.alive)) {
+            if (spawned < wave.kinds.length && timer <= 0 && alive < (pace > 1 ? Math.max(2, wave.alive - 2) : wave.alive)) {
                 spawn(order[spawned], wave.fall * pace * (learning ? 1.15 : 1));
                 spawned++;
                 timer = wave.every * pace;
@@ -480,11 +554,12 @@ export default async function invaders(shell, game, api) {
             }
             if (enemy.y + enemy.height >= height) {
                 enemy.dead = true;
-                // It crashes into the shield line: a ground blast where it hit.
-                const rect = shieldLine.getBoundingClientRect();
+                // It crashes onto the floor of the playfield: a ground blast where it hit.
+                const floorY = arena.getBoundingClientRect().bottom;
                 const { x } = fx.center(enemy.sprite);
-                explode('ground', x, rect.top, 300 * KINDS[enemy.kind].boom);
-                flash(x, rect.top, 320, '255,90,140', 0.5);
+                explode('ground', x, floorY, 300 * KINDS[enemy.kind].boom);
+                flash(x, floorY, 320, '255,90,140', 0.5);
+                fx.blast(x, floorY, 1.1 * KINDS[enemy.kind].boom, { up: true, colors: ['#ff4fd8', '#ff9a3c', '#ffd24a', '#ffffff'] });
                 enemy.el.remove();
                 damage(enemy.lines.filter(line => !line.dead));
             }
@@ -501,6 +576,9 @@ export default async function invaders(shell, game, api) {
                 explode('drone', x - width * 0.4, y + 10, width * 1.1, 160);
                 explode('drone', x + width * 0.45, y - 20, width * 1.2, 330);
                 flash(x, y, 520, '255,150,60', 0.7);
+                fx.blast(x, y, 2.4);
+                setTimeout(() => fx.blast(x - width * 0.4, y + 10, 1.3), 160);
+                setTimeout(() => fx.blast(x + width * 0.45, y - 20, 1.4), 330);
                 fx.shake(shell.body, 16);
                 sprite.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 60, fill: 'forwards' });
                 const el = boss.el;
@@ -537,14 +615,14 @@ export default async function invaders(shell, game, api) {
     return done;
 }
 
-// Translucent on-screen keyboard for touch screens: the keys are see-through (no blur) so the invaders and the shield
-// line stay visible behind them. It lifts the typing bar above itself and writes into the game's own input, so Enter
+// Translucent on-screen keyboard for touch screens: the keys are see-through (no blur) so the invaders
+// stay visible behind them. It lifts the typing bar above itself and writes into the game's own input, so Enter
 // and the hint key go through the game's normal keydown handler.
 const KEY_ROWS = {
     abc: [['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'], ['z', 'x', 'c', 'v', 'b', 'n', 'm', '<']],
     sym: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ['-', ':', ';', '.', ',', '/', '_', '#', '%', '!'], ['[', ']', '(', ')', '=', '@', '*', '&', "'", '<']]
 };
-function screenKeyboard(host, input, bar) {
+function screenKeyboard(host, input, bar, setFloor) {
     input.inputMode = 'none';
     input.setAttribute('enterkeyhint', 'go');
     const board = document.createElement('div');
@@ -581,6 +659,7 @@ function screenKeyboard(host, input, bar) {
         bar.style.bottom = `${board.offsetHeight}px`;
         bar.classList.remove('bg-void-900/90', 'backdrop-blur', 'border-t');
         bar.classList.add('py-2');
+        setFloor(board.offsetHeight + bar.offsetHeight + 8);
     };
     const stop = () => {
         clearTimeout(repeat);
