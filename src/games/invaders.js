@@ -96,6 +96,7 @@ export default async function invaders(shell, game, api) {
     const skyEl = shell.body.querySelector('[data-sky]');
     const arena = shell.body.querySelector('[data-arena]');
     const input = shell.body.querySelector('[data-input]');
+    const bar = shell.body.querySelector('[data-bar]');
     const cannon = shell.body.querySelector('[data-cannon]');
     const shieldLine = shell.body.querySelector('[data-shield]');
     const boomLayer = shell.body.querySelector('[data-booms]');
@@ -106,6 +107,9 @@ export default async function invaders(shell, game, api) {
     // The enemies are 8-frame Blender sprite sheets shown as CSS backgrounds; fetch them, and the explosions, before the first spawn.
     for (const name of ['drone', 'boss', 'scout', 'heavy', 'weaver']) new Image().src = `/art/sprite-${name}-sheet.webp`;
     for (const boom of Object.values(BOOMS)) new Image().src = boom.url;
+    // On a touch screen the system keyboard would push the page up and squeeze the playfield, so it never opens
+    // (inputmode none). A translucent keyboard drawn over the bottom of the playfield types into the same input.
+    const touchKeys = matchMedia('(pointer: coarse)').matches ? screenKeyboard(skyEl, input, bar) : null;
     const lastShot = shell.body.querySelector('[data-last]');
     const banner = shell.body.querySelector('[data-wave]');
 
@@ -519,6 +523,7 @@ export default async function invaders(shell, game, api) {
         if (shell.over) return;
         shell.over = true;
         input.blur();
+        touchKeys?.destroy();
         const ratio = hits / Math.max(1, total);
         const accuracy = hits / Math.max(1, shots);
         const stars = !won ? 0 : shields === 3 && ratio >= 0.999 ? 3 : ratio >= 0.85 ? 2 : 1;
@@ -530,6 +535,81 @@ export default async function invaders(shell, game, api) {
     }
 
     return done;
+}
+
+// Translucent on-screen keyboard for touch screens: the keys are see-through (no blur) so the invaders and the shield
+// line stay visible behind them. It lifts the typing bar above itself and writes into the game's own input, so Enter
+// and the hint key go through the game's normal keydown handler.
+const KEY_ROWS = {
+    abc: [['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'], ['z', 'x', 'c', 'v', 'b', 'n', 'm', '<']],
+    sym: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ['-', ':', ';', '.', ',', '/', '_', '#', '%', '!'], ['[', ']', '(', ')', '=', '@', '*', '&', "'", '<']]
+};
+function screenKeyboard(host, input, bar) {
+    input.inputMode = 'none';
+    input.setAttribute('enterkeyhint', 'go');
+    const board = document.createElement('div');
+    board.dataset.screenKeys = '';
+    board.className = 'absolute inset-x-0 bottom-0 z-[8] select-none px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1';
+    board.style.touchAction = 'manipulation';
+    host.append(board);
+    const keyClass = 'flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg border border-white/25 bg-white/10 font-mono text-lg text-white active:bg-neon-cyan/40';
+    let layer = 'abc';
+    let repeat = 0;
+    const press = key => {
+        sfx.key();
+        if (key === '<') input.value = input.value.slice(0, -1);
+        else if (key === 'enter' || key === 'tab') input.dispatchEvent(new KeyboardEvent('keydown', { key: key === 'enter' ? 'Enter' : 'Tab', cancelable: true }));
+        else if (key === 'layer') {
+            layer = layer === 'abc' ? 'sym' : 'abc';
+            draw();
+        } else input.value += key === 'space' ? ' ' : key;
+    };
+    const draw = () => {
+        const rows = KEY_ROWS[layer].map(row => `<div class="mb-1 flex gap-1">${row.map(key => `<button type="button" data-k="${esc(key)}" aria-label="${key === '<' ? 'Backspace' : esc(key)}" class="${keyClass}">${key === '<' ? '&#9003;' : esc(key)}</button>`).join('')}</div>`).join('');
+        board.innerHTML = `${rows}<div class="flex gap-1">
+  <button type="button" data-k="layer" class="${keyClass} max-w-16 flex-none grow basis-16 text-sm font-bold">${layer === 'abc' ? '123' : 'abc'}</button>
+  <button type="button" data-k="-" class="${keyClass} max-w-12">-</button>
+  <button type="button" data-k=":" class="${keyClass} max-w-12">:</button>
+  <button type="button" data-k="space" aria-label="Space" class="${keyClass} flex-[3]">space</button>
+  <button type="button" data-k="tab" class="${keyClass} max-w-16 flex-none grow basis-16 text-sm font-bold">hint</button>
+  <button type="button" data-k="enter" class="${keyClass} max-w-20 flex-none grow basis-20 border-neon-cyan/60 bg-neon-cyan/25 text-sm font-bold">FIRE</button>
+</div>`;
+        lift();
+    };
+    // Keep the typing bar just above the keys, and let the playfield show through it.
+    const lift = () => {
+        bar.style.bottom = `${board.offsetHeight}px`;
+        bar.classList.remove('bg-void-900/90', 'backdrop-blur', 'border-t');
+        bar.classList.add('py-2');
+    };
+    const stop = () => {
+        clearTimeout(repeat);
+        clearInterval(repeat);
+    };
+    board.addEventListener('pointerdown', event => {
+        const button = event.target.closest('[data-k]');
+        if (!button) return;
+        event.preventDefault();
+        const key = button.dataset.k;
+        press(key);
+        if (key === '<') {
+            stop();
+            repeat = setTimeout(() => {
+                repeat = setInterval(() => press('<'), 60);
+            }, 350);
+        }
+    });
+    for (const name of ['pointerup', 'pointercancel', 'pointerleave']) board.addEventListener(name, stop);
+    const observer = new ResizeObserver(lift);
+    observer.observe(board);
+    draw();
+    return {
+        destroy() {
+            stop();
+            observer.disconnect();
+            board.remove();
+        }
+    };
 }
 
 // Scrolls the rain tiles on two canvases (far and mid behind the enemies, near in front) and splashes rain on the roof
