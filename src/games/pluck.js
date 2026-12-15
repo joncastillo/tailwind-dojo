@@ -1,6 +1,6 @@
-// Class Barber: a grumpy creature grows one hair per class of a real element. Press a hair's tag, pull it away from
+// Class Barber: a grumpy customer (a different ridiculous face each time, src/games/customers.js) grows one hair per class of a real element. Press a hair's tag, pull it away from
 // the head until it is stretched far enough, let go: it snaps out. Pluck every hair that changes nothing in the
-// rendered element; pluck one that matters and the element breaks for real, and the creature takes it personally.
+// rendered element; pluck one that matters and the element breaks for real, and the customer takes it personally.
 // What "changes nothing" means is measured, not written down: every box of the element is compared with and
 // without the class (measureRound / removableNow).
 import { esc } from '../core/ui.js';
@@ -9,6 +9,7 @@ import { sfx } from '../core/sfx.js';
 import { precompile } from '../core/tw.js';
 import { createRain } from '../core/rain.js';
 import { ROUNDS, LINES } from '../../data/pluck.js';
+import { customerSvg } from './customers.js';
 
 export const meta = { stats: [{ id: 'score', label: 'Score' }, { id: 'time', label: 'Time' }, { id: 'lives', label: 'Lives' }] };
 
@@ -65,40 +66,6 @@ const sound = {
     grumble: () => tone([[0, 120], [0.5, 96], [1, 110]], 0.32, 'sawtooth', 0.04, 0, 14)
 };
 
-// ---------------------------------------------------------------- the creature, drawn in units where its head is 100 wide
-const creatureSvg = `
-<g data-shake>
-  <ellipse cx="0" cy="168" rx="168" ry="84" fill="url(#pk-body)"/>
-  <path d="M-92 -26 C-150 -62 -160 4 -100 30 Z" fill="url(#pk-skin)" stroke="#0a3f47" stroke-width="2"/>
-  <path d="M92 -26 C150 -62 160 4 100 30 Z" fill="url(#pk-skin)" stroke="#0a3f47" stroke-width="2"/>
-  <path d="M-102 -18 C-134 -36 -138 0 -106 14 Z" fill="#0e5a63" opacity="0.7"/>
-  <path d="M102 -18 C134 -36 138 0 106 14 Z" fill="#0e5a63" opacity="0.7"/>
-  <ellipse cx="0" cy="0" rx="100" ry="92" fill="url(#pk-skin)"/>
-  <ellipse data-flush cx="0" cy="0" rx="100" ry="92" fill="#ff2148" opacity="0"/>
-  <ellipse cx="0" cy="0" rx="98" ry="90" fill="none" stroke="url(#pk-rim)" stroke-width="5" opacity="0.9"/>
-  <ellipse cx="-34" cy="-60" rx="40" ry="15" fill="#fff" opacity="0.2" transform="rotate(-20 -34 -60)"/>
-  <ellipse cx="-58" cy="26" rx="20" ry="12" fill="#ff5c8a" opacity="0.28"/>
-  <ellipse cx="58" cy="26" rx="20" ry="12" fill="#ff5c8a" opacity="0.28"/>
-  <g data-bumps></g>
-  ${[-1, 1].map(side => `
-  <g transform="translate(${side * 37} -4)">
-    <ellipse rx="26" ry="24" fill="#0a3f47"/>
-    <ellipse rx="24" ry="22" fill="#f6fdff"/>
-    <g clip-path="url(#pk-eye)">
-      <g data-pupil><circle r="11" fill="#141428"/><circle r="5" fill="#000"/><circle cx="-4" cy="-4" r="3.4" fill="#fff"/></g>
-      <rect data-lid x="-26" y="-26" width="52" height="12" fill="#27b3a6"/>
-      <rect data-lid2 x="-26" y="26" width="52" height="0" fill="#27b3a6"/>
-    </g>
-    <rect data-brow="${side}" x="-27" y="-7" width="54" height="13" rx="6.5" fill="#062a31"/>
-  </g>`).join('')}
-  <ellipse cx="0" cy="22" rx="14" ry="10" fill="#17988f"/>
-  <ellipse cx="-4" cy="19" rx="5" ry="3" fill="#fff" opacity="0.25"/>
-  <path data-mouth d="" fill="none" stroke="#062a31" stroke-width="6" stroke-linecap="round"/>
-  <g data-yell opacity="0"><ellipse cx="0" cy="56" rx="26" ry="20" fill="#2a0716" stroke="#062a31" stroke-width="4"/><ellipse cx="0" cy="68" rx="14" ry="7" fill="#ff5c8a"/><rect x="-13" y="37" width="11" height="8" rx="2" fill="#fff"/><rect x="2" y="37" width="11" height="8" rx="2" fill="#fff"/></g>
-  <path data-vein d="M58 -58 l9 -9 l-2 11 l11 -5 l-9 11" fill="none" stroke="#ff3156" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
-  <path data-tear d="M-37 26 q-7 12 0 17 q7 -5 0 -17" fill="#9be9ff" opacity="0"/>
-</g>`;
-
 export default async function pluck(shell, game, api) {
     const firstPlay = !api.stars(game.id);
     const tall = innerWidth / innerHeight < 0.9;
@@ -127,7 +94,7 @@ export default async function pluck(shell, game, api) {
       <div data-note class="relative z-20 order-4 flex h-24 shrink-0 items-center [@media(max-height:740px)]:h-[4.5rem] overflow-hidden rounded-2xl border border-white/10 bg-void-900/80 px-4 py-2 text-sm leading-snug backdrop-blur lg:h-32 lg:text-base"></div>
     </div>
     <div data-field class="relative z-10 order-3 min-h-0 flex-1 touch-none">
-      <svg data-board class="absolute inset-0 size-full cursor-grab touch-none overflow-visible" role="img" aria-label="The creature's head, one hair per class">
+      <svg data-board class="absolute inset-0 size-full cursor-grab touch-none overflow-visible" role="img" aria-label="The customer's head, one hair per class">
         <defs>
           <radialGradient id="pk-skin" cx="36%" cy="26%" r="85%"><stop offset="0" stop-color="#8ff7dd"/><stop offset="0.5" stop-color="#27b3a6"/><stop offset="1" stop-color="#0b4f5a"/></radialGradient>
           <linearGradient id="pk-rim" x1="0" x2="1"><stop offset="0" stop-color="#ff4fd8"/><stop offset="0.3" stop-color="#ff4fd8" stop-opacity="0"/><stop offset="0.7" stop-color="#5ef2ff" stop-opacity="0"/><stop offset="1" stop-color="#5ef2ff"/></linearGradient>
@@ -136,7 +103,7 @@ export default async function pluck(shell, game, api) {
           <clipPath id="pk-cut" clipPathUnits="userSpaceOnUse"><rect data-cut x="-200" y="-200" width="2000" height="2000"/></clipPath>
           <filter id="pk-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
         </defs>
-        <g clip-path="url(#pk-cut)"><g data-creature>${creatureSvg}</g></g>
+        <g clip-path="url(#pk-cut)"><g data-creature></g></g>
         <g data-strands></g>
         <g data-tags></g>
       </svg>
@@ -155,12 +122,22 @@ export default async function pluck(shell, game, api) {
     const codeEl = $('[data-code]');
     const noteEl = $('[data-note]');
     const clockEl = $('[data-clock]');
-    const face = {
-        shake: creatureEl.querySelector('[data-shake]'), flush: creatureEl.querySelector('[data-flush]'), mouth: creatureEl.querySelector('[data-mouth]'),
-        yell: creatureEl.querySelector('[data-yell]'), vein: creatureEl.querySelector('[data-vein]'), tear: creatureEl.querySelector('[data-tear]'),
-        bumps: creatureEl.querySelector('[data-bumps]'), pupils: [...creatureEl.querySelectorAll('[data-pupil]')], lids: [...creatureEl.querySelectorAll('[data-lid]')],
-        lids2: [...creatureEl.querySelectorAll('[data-lid2]')], brows: [...creatureEl.querySelectorAll('[data-brow]')]
-    };
+    // The customer in the chair: each round dresses the board with a new face, then finds its moving parts again.
+    const face = {};
+    let look = { bump: '#5fe0cd', edge: '#0b4f5a' };
+    let customer = null;
+    function dress(index) {
+        customer = customerSvg(index);
+        look = customer;
+        creatureEl.innerHTML = customer.svg;
+        Object.assign(face, {
+            shake: creatureEl.querySelector('[data-shake]'), flush: creatureEl.querySelector('[data-flush]'), mouth: creatureEl.querySelector('[data-mouth]'),
+            yell: creatureEl.querySelector('[data-yell]'), vein: creatureEl.querySelector('[data-vein]'), tear: creatureEl.querySelector('[data-tear]'),
+            bumps: creatureEl.querySelector('[data-bumps]'), pupils: [...creatureEl.querySelectorAll('[data-pupil]')], lids: [...creatureEl.querySelectorAll('[data-lid]')],
+            lids2: [...creatureEl.querySelectorAll('[data-lid2]')], brows: [...creatureEl.querySelectorAll('[data-brow]')]
+        });
+    }
+    dress(0);
 
     const sky = createRain($('[data-sky]'), { url: `/art/game-pluck${tall ? '-tall' : ''}.webp`, still: true, rain: 0.9, drops: 0.35 });
     const { holder, missing } = await precompile(ROUNDS.flatMap(round => [...[...round.html.matchAll(/class="([^"]*)"/g)].map(match => match[1].replace('{c}', '')), ...round.hairs.map(hair => hair.c)]));
@@ -279,7 +256,7 @@ export default async function pluck(shell, game, api) {
             hair.length = Math.hypot(hair.rest.x - hair.root.x, hair.rest.y - hair.root.y);
             if (hair.state !== 'held' && hair.state !== 'fly') hair.tip = { ...hair.rest };
         });
-        face.bumps.innerHTML = hairs.map(() => '<path fill="#5fe0cd" stroke="#0b4f5a" stroke-width="1.5"/>').join('');
+        face.bumps.innerHTML = hairs.map(() => `<path fill="${look.bump}" stroke="${look.edge}" stroke-width="1.5"/>`).join('');
     }
 
     function buildHairs() {
@@ -419,10 +396,11 @@ export default async function pluck(shell, game, api) {
         stageEl.querySelectorAll('[data-t] > *').forEach(child => {
             child.style.transition = 'margin 0.25s';
         });
+        dress(roundIndex);
         applyStage();
         buildHairs();
         renderCode();
-        $('[data-step]').textContent = `Customer ${roundIndex + 1} of ${ROUNDS.length} · ${round.title}`;
+        $('[data-step]').textContent = `${roundIndex + 1} of ${ROUNDS.length} · ${customer.name} · ${round.title}`;
         clockEl.style.transform = 'scaleX(1)';
         clockEl.style.opacity = round.limit ? 1 : 0.25;
         clockEl.style.background = '';
