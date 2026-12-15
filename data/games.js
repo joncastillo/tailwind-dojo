@@ -5,7 +5,7 @@ const ALL = {
     basics: [{ id: 'inv-basics', type: 'invaders', title: 'Class Invaders', pack: 'basics' }],
     color: [{ id: 'patch-job', type: 'patchjob', title: 'Patch Job' }, { id: 'gate-glider', type: 'glide', title: 'Gate Glider' }],
     spacing: [{ id: 'redline', type: 'redline', title: 'Redline' }, { id: 'class-barber', type: 'pluck', title: 'Class Barber' }],
-    sizing: [{ id: 'tape-measure', type: 'tapemeasure', title: 'Tape Measure' }],
+    sizing: [{ id: 'tape-measure', type: 'tapemeasure', title: 'Tape Measure' }, { id: 'tank-fit', type: 'tankfit', title: 'Tank Fit' }],
     type: [{ id: 'neon-match', type: 'match', title: 'Neon Match' }, { id: 'spot-the-diff', type: 'diff', title: 'Spot the Diff' }],
     boxes: [{ id: 'mock-cards', type: 'mockup', title: 'Mockup Rush', levels: ['card-profile', 'card-alert', 'card-ticket'] }],
     layout: [{ id: 'box-sorter', type: 'sorter', title: 'Box Sorter' }, { id: 'bug-surgery', type: 'surgery', title: 'Bug Surgery' }],
@@ -21,7 +21,7 @@ const ALL = {
 };
 
 // Kinds of game whose module has shipped. A chapter whose game is not ready yet opens from its lesson alone.
-const READY = new Set(['screens', 'pin', 'bento', 'bows', 'parade', 'adventure', 'diff', 'glide', 'surgery', 'pluck', 'viewport', 'detective', 'contrast', 'swipe', 'sorter', 'layerstack', 'chain', 'patchjob', 'tapemeasure', 'match', 'invaders', 'ramp', 'summit', 'redline', 'mockup', 'flexdash', 'gridsniper']);
+const READY = new Set(['screens', 'pin', 'bento', 'bows', 'parade', 'adventure', 'diff', 'glide', 'surgery', 'pluck', 'viewport', 'detective', 'contrast', 'swipe', 'sorter', 'layerstack', 'chain', 'patchjob', 'tapemeasure', 'match', 'invaders', 'ramp', 'summit', 'tankfit', 'redline', 'mockup', 'flexdash', 'gridsniper']);
 // ?view=game&id=... (used while building a game) and ?allgames see everything.
 const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 const all = params.has('allgames') || params.get('view') === 'game';
