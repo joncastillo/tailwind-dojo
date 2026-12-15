@@ -15,13 +15,13 @@ const ALL = {
     states: [{ id: 'chain-forge', type: 'chain', title: 'Chain Forge' }, { id: 'boss-walks-in', type: 'bows', title: 'Boss Walks In' }],
     responsive: [{ id: 'viewport-pilot', type: 'viewport', title: 'Viewport Pilot' }, { id: 'manekis-menu', type: 'screens', title: 'Maneki\'s Menu' }],
     effects: [{ id: 'effect-detective', type: 'detective', title: 'Effect Detective' }, { id: 'daruma-drop', type: 'ramp', title: 'Daruma Drop' }],
-    a11y: [{ id: 'contrast-duel', type: 'contrast', title: 'Contrast Duel' }],
+    a11y: [{ id: 'contrast-duel', type: 'contrast', title: 'Contrast Duel' }, { id: 'summit-smash', type: 'summit', title: 'Summit Smash' }],
     custom: [{ id: 'swipe-verdict', type: 'swipe', title: 'Swipe Verdict' }],
     capstone: [{ id: 'neon-noir', type: 'adventure', title: 'Neon Noir', episodes: ['dead-sign', 'missing-planks', 'market-grid', 'tower-keypad', 'neon-forge'] }]
 };
 
 // Kinds of game whose module has shipped. A chapter whose game is not ready yet opens from its lesson alone.
-const READY = new Set(['screens', 'pin', 'bento', 'bows', 'parade', 'adventure', 'diff', 'glide', 'surgery', 'pluck', 'viewport', 'detective', 'contrast', 'swipe', 'sorter', 'layerstack', 'chain', 'patchjob', 'tapemeasure', 'match', 'invaders', 'ramp', 'redline', 'mockup', 'flexdash', 'gridsniper']);
+const READY = new Set(['screens', 'pin', 'bento', 'bows', 'parade', 'adventure', 'diff', 'glide', 'surgery', 'pluck', 'viewport', 'detective', 'contrast', 'swipe', 'sorter', 'layerstack', 'chain', 'patchjob', 'tapemeasure', 'match', 'invaders', 'ramp', 'summit', 'redline', 'mockup', 'flexdash', 'gridsniper']);
 // ?view=game&id=... (used while building a game) and ?allgames see everything.
 const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 const all = params.has('allgames') || params.get('view') === 'game';
