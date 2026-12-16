@@ -133,29 +133,48 @@ export function createShell(root, { title, subtitle = '', accent = 'neon-cyan', 
         results({ won, title, score, stars, lines = [], review = [], best, improved, hasNext }) {
             shell.over = true;
             el.querySelector('[data-overlay="pause"]')?.remove();
+            // Short figures become tiles; a long one (a rule, a note) gets its own full-width line so it can wrap.
+            const tiles = lines.filter(([, value]) => String(value).length <= 12);
+            const notes = lines.filter(([, value]) => String(value).length > 12);
+            const glow = won ? '182,255,74' : '255,79,216';
             const overlay = h(`
-<div class="absolute inset-0 z-40 grid grid-cols-[minmax(0,1fr)] place-items-center overflow-y-auto bg-void-950/80 p-4 backdrop-blur-sm sm:p-6">
-  <div class="animate-pop w-full max-w-xl rounded-3xl border border-white/10 bg-void-900 p-5 shadow-2xl sm:p-7">
-    <p class="text-center text-xs font-bold tracking-[0.3em] uppercase ${won ? 'text-neon-lime' : 'text-neon-pink'}">${esc(any(won ? BANTER.won : BANTER.failed))}</p>
-    <h3 class="mt-1 text-center text-3xl font-black">${esc(title)}</h3>
-    <div data-stars class="my-4 flex justify-center gap-3">${starsHtml(0, 3, 'text-5xl')}</div>
-    <p class="text-center font-mono text-5xl font-black tabular-nums">${score.toLocaleString()}</p>
-    <p class="mb-5 text-center text-sm text-slate-400">${improved?.score ? '<span class="font-bold text-neon-gold">New best!</span>' : `Best: ${(best || 0).toLocaleString()}`}</p>
-    <dl class="mb-5 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">${lines.map(([label, value]) => `<div class="flex justify-between rounded-lg bg-black/30 px-3 py-2"><dt class="text-slate-400">${esc(label)}</dt><dd class="font-mono font-bold">${esc(value)}</dd></div>`).join('')}</dl>
-    ${review.length ? `<div class="mb-5"><p class="mb-2 text-xs font-bold tracking-widest text-slate-400 uppercase">Worth another look</p><ul class="max-h-48 space-y-1.5 overflow-y-auto pr-1 text-sm">${review.map(item => `<li class="rounded-lg border border-white/5 bg-black/30 px-3 py-2"><span class="text-slate-300">${esc(item.q)}</span> <span class="text-slate-500">&rarr;</span> <code class="font-bold text-neon-cyan">${esc(item.a)}</code>${item.note ? `<p class="mt-0.5 text-xs text-slate-500">${esc(item.note)}</p>` : ''}</li>`).join('')}</ul></div>` : ''}
-    <div class="flex gap-2">
-      <button data-act="map" class="flex-1 rounded-xl border border-white/15 px-4 py-3 font-semibold hover:bg-white/10">Map</button>
-      <button data-act="retry" class="flex-1 rounded-xl border border-white/15 px-4 py-3 font-semibold hover:bg-white/10">Retry <kbd class="ml-1 rounded bg-white/10 px-1.5 text-xs">R</kbd></button>
-      ${hasNext && stars > 0 ? '<button data-act="next" class="flex-1 rounded-xl bg-neon-cyan px-4 py-3 font-bold text-void-950 hover:brightness-110">Next</button>' : ''}
+<div class="absolute inset-0 z-40 flex items-end justify-center bg-void-950/80 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-6">
+  <div class="animate-pop relative flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-void-900 shadow-2xl">
+    <div class="pointer-events-none absolute inset-x-0 top-0 h-56" style="background:radial-gradient(ellipse 70% 100% at 50% 0%, rgba(${glow},0.22), transparent)"></div>
+    <div class="relative shrink-0 px-5 pt-5 text-center sm:px-7 sm:pt-7">
+      <p class="text-[11px] font-bold tracking-[0.3em] uppercase sm:text-xs ${won ? 'text-neon-lime' : 'text-neon-pink'}">${esc(any(won ? BANTER.won : BANTER.failed))}</p>
+      <h3 class="mt-1 text-2xl font-black sm:text-3xl">${esc(title)}</h3>
+      <div data-stars class="my-2 flex justify-center gap-2 sm:my-3 sm:gap-3">${starsHtml(0, 3, 'text-5xl sm:text-6xl')}</div>
+      <p data-score class="font-mono text-5xl leading-none font-black tabular-nums sm:text-6xl">0</p>
+      <p class="mt-2 mb-4 text-sm text-slate-400">${improved?.score ? '<span class="rounded-full bg-neon-gold/15 px-3 py-1 text-xs font-bold tracking-wider text-neon-gold uppercase">New best</span>' : `Best ${(best || 0).toLocaleString()}`}</p>
+    </div>
+    <div class="relative min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-7" style="mask-image:linear-gradient(to bottom, #000 calc(100% - 18px), transparent);-webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 18px), transparent)">
+      ${tiles.length ? `<dl class="grid gap-2 ${tiles.length % 3 === 0 ? 'grid-cols-3' : 'grid-cols-2'}">${tiles.map(([label, value], index) => `<div class="${tiles.length % 3 !== 0 && tiles.length % 2 === 1 && index === tiles.length - 1 ? 'col-span-2 ' : ''}rounded-2xl border border-white/5 bg-black/30 px-3.5 py-2.5"><dt class="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">${esc(label)}</dt><dd class="mt-0.5 font-mono text-xl font-black">${esc(value)}</dd></div>`).join('')}</dl>` : ''}
+      ${notes.length ? `<dl class="mt-2 space-y-2">${notes.map(([label, value]) => `<div class="rounded-2xl border border-white/5 bg-black/20 px-3.5 py-2.5"><dt class="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">${esc(label)}</dt><dd class="mt-0.5 text-sm leading-snug text-slate-200">${esc(value)}</dd></div>`).join('')}</dl>` : ''}
+      ${review.length ? `<div class="mt-4"><p class="mb-2 text-[11px] font-bold tracking-widest text-slate-400 uppercase">Worth another look &middot; ${review.length}</p><ul class="space-y-2 text-sm">${review.map(item => `<li class="rounded-2xl border border-white/5 border-l-neon-pink/70 bg-black/30 px-3.5 py-2.5" style="border-left-width:3px"><span class="text-slate-300">${esc(item.q)}</span> <span class="text-slate-500">&rarr;</span> <code class="font-bold text-neon-cyan">${esc(item.a)}</code>${item.note ? `<p class="mt-1 text-xs leading-snug text-slate-500">${esc(item.note)}</p>` : ''}</li>`).join('')}</ul></div>` : ''}
+    </div>
+    <div class="relative grid shrink-0 grid-cols-2 gap-2 border-t border-white/10 bg-void-900/95 p-3 sm:p-4">
+      ${hasNext && stars > 0 ? '<button data-act="next" class="col-span-2 rounded-2xl bg-neon-cyan px-4 py-3.5 text-lg font-black text-void-950 shadow-[0_0_24px_rgba(94,242,255,0.35)] active:scale-[0.98] hover:brightness-110">Next game &rarr;</button>' : ''}
+      <button data-act="retry" class="rounded-2xl border border-white/15 bg-white/5 px-4 py-3 font-semibold active:scale-[0.98] hover:bg-white/10">Retry <kbd class="ml-1 hidden rounded bg-white/10 px-1.5 text-xs sm:inline">R</kbd></button>
+      <button data-act="map" class="rounded-2xl border border-white/15 bg-white/5 px-4 py-3 font-semibold active:scale-[0.98] hover:bg-white/10">Map</button>
     </div>
   </div>
 </div>`);
             el.append(overlay);
             cameo.show(won ? (stars === 3 ? 'flawless' : 'win') : 'fail', { where: 'corner', force: true, delay: 700 + stars * 380 });
             const starBox = overlay.querySelector('[data-stars]');
+            // The score counts up while the stars arrive.
+            const scoreEl = overlay.querySelector('[data-score]');
+            const countStart = performance.now();
+            const countUp = now => {
+                const part = Math.min(1, (now - countStart) / 900);
+                scoreEl.textContent = Math.round(score * (1 - (1 - part) ** 3)).toLocaleString();
+                if (part < 1 && scoreEl.isConnected) requestAnimationFrame(countUp);
+            };
+            requestAnimationFrame(countUp);
             for (let index = 0; index < stars; index++) {
                 setTimeout(() => {
-                    starBox.innerHTML = starsHtml(index + 1, 3, 'text-5xl');
+                    starBox.innerHTML = starsHtml(index + 1, 3, 'text-5xl sm:text-6xl');
                     starBox.children[index].animate([{ transform: 'scale(2.2) rotate(-30deg)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,1.5,.4,1)' });
                     sfx.star(index);
                     const { x, y } = fx.center(starBox.children[index]);

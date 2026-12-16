@@ -12,8 +12,9 @@ import { ROUNDS, DISHES, QUIPS } from '../../data/screens.js';
 export const meta = { stats: [{ id: 'score', label: 'Score' }, { id: 'streak', label: 'Streak' }, { id: 'lives', label: 'Lives' }] };
 
 const LIVES = 3;
-const SHOWN = 96;      // height of a screen on the page, px
 const TINTS = ['bg-rose-500', 'bg-amber-500', 'bg-emerald-500', 'bg-sky-500', 'bg-violet-500', 'bg-pink-500'];
+// A class name never breaks across lines in the code box (the hyphens would let it).
+const nb = text => String(text).split(' ').map(name => `<span class="whitespace-nowrap">${esc(name)}</span>`).join(' ');
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const device = width => (width < 600 ? 'Phone' : width < 1000 ? 'Tablet' : 'Laptop');
 
@@ -23,21 +24,21 @@ export default async function screens(shell, game, api) {
 <div class="mx-auto flex h-full max-w-3xl flex-col gap-2.5 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] select-none sm:gap-3 sm:p-6">
   <div class="shrink-0 rounded-2xl border border-white/10 bg-void-900/80 px-4 pt-2.5 pb-3 backdrop-blur">
     <div class="flex items-center justify-between gap-2 text-xs font-bold"><span data-round class="font-mono text-slate-400"></span><span class="text-neon-cyan">dishes in the TOP ROW</span></div>
-    <pre data-code class="mt-2 overflow-hidden rounded-xl bg-black/50 p-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-300 sm:text-sm"></pre>
+    <pre data-code class="mt-2 overflow-hidden rounded-xl bg-black/50 p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-slate-300 sm:text-sm"></pre>
     <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/10"><div data-light class="h-full w-full origin-left rounded-full bg-neon-cyan shadow-[0_0_14px_rgba(94,242,255,0.9)]"></div></div>
   </div>
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-black/55 ring-1 ring-white/15">
-    <div class="grid min-h-0 flex-1 grid-cols-3 content-center gap-2 p-2.5 sm:gap-4 sm:p-4">
+    <div class="grid min-h-0 flex-1 grid-cols-1 grid-rows-3 gap-2 p-2.5 sm:grid-cols-3 sm:grid-rows-[auto] sm:content-center sm:gap-4 sm:p-4">
       ${[0, 1, 2].map(index => `
-      <div data-dev="${index}" class="flex min-w-0 flex-col items-center gap-2 rounded-xl border border-white/10 bg-void-900/70 p-1.5">
-        <p class="text-center text-xs leading-tight font-bold text-slate-300"><span data-name></span><br><span data-px class="font-mono text-base font-black text-white"></span></p>
-        <div data-screen class="relative w-full overflow-hidden rounded-md bg-slate-900 ring-2 ring-white/25" style="height:${SHOWN}px">
+      <div data-dev="${index}" class="flex min-h-0 min-w-0 items-stretch gap-2.5 rounded-xl border border-white/10 bg-void-900/70 p-2 sm:flex-col sm:items-center sm:gap-2 sm:p-1.5">
+        <p class="flex w-[4.25rem] shrink-0 flex-col justify-center text-left text-xs leading-tight font-bold text-slate-300 sm:w-auto sm:text-center"><span data-name></span><span data-px class="font-mono text-sm font-black text-white sm:text-base"></span></p>
+        <div data-screen class="relative min-h-16 min-w-0 flex-1 overflow-hidden rounded-md bg-slate-900 ring-2 ring-white/25 sm:min-h-24 sm:w-full sm:flex-none" style="--h:96px">
           <div data-frame class="pointer-events-none absolute top-0 left-0 origin-top-left"></div>
           <div data-curtain class="absolute inset-0 grid place-items-center bg-[repeating-linear-gradient(135deg,#1b1b3a_0_8px,#14142c_8px_16px)] font-mono text-3xl font-black text-white/40 transition-opacity duration-300">?</div>
         </div>
-        <div class="flex w-full items-center justify-between">
+        <div class="flex shrink-0 flex-col-reverse items-center justify-between gap-1 sm:w-full sm:flex-row">
           <button data-step="-1" aria-label="One fewer" class="grid size-10 shrink-0 place-items-center rounded-lg border border-white/20 bg-white/5 text-xl font-black outline-0 active:scale-90">&minus;</button>
-          <span data-n class="font-mono text-2xl font-black tabular-nums">1</span>
+          <span data-n class="min-w-10 text-center font-mono text-2xl font-black tabular-nums">1</span>
           <button data-step="1" aria-label="One more" class="grid size-10 shrink-0 place-items-center rounded-lg border border-white/20 bg-white/5 text-xl font-black outline-0 active:scale-90">+</button>
         </div>
       </div>`).join('')}
@@ -107,17 +108,21 @@ export default async function screens(shell, game, api) {
         round = { spec, done: false, ready: false, call: [1, 1, 1], truth: null, total: spec.time + (firstPlay ? 8 : 0) };
         round.left = round.total;
         $('[data-round]').textContent = `Menu ${roundIndex + 1}/${ROUNDS.length}`;
-        const lines = Object.entries(spec.items || {}).map(([index, cls]) => `  &lt;li class="<b class="text-neon-gold">${esc(cls)}</b>"&gt; <span class="text-slate-500">dish ${Number(index) + 1}</span>`);
-        $('[data-code]').innerHTML = `&lt;ul class="<b class="text-neon-cyan">${esc(spec.box)}</b>"&gt;\n  &lt;li${spec.each ? ` class="${esc(spec.each)}"` : ''}&gt; <span class="text-slate-500">&times; ${spec.n} dishes</span>${lines.length ? `\n${lines.join('\n')}` : ''}\n&lt;/ul&gt;`;
+        const lines = Object.entries(spec.items || {}).map(([index, cls]) => `  &lt;li class="<b class="text-neon-gold">${nb(cls)}</b>"&gt; <span class="text-slate-500">dish ${Number(index) + 1}</span>`);
+        $('[data-code]').innerHTML = `&lt;ul class="<b class="text-neon-cyan">${nb(spec.box)}</b>"&gt;\n  &lt;li${spec.each ? ` class="${nb(spec.each)}"` : ''}&gt; <span class="text-slate-500">&times; ${spec.n} dishes</span>${lines.length ? `\n${lines.join('\n')}` : ''}\n&lt;/ul&gt;`;
         devs.forEach((dev, index) => {
             const width = spec.screens[index];
-            const scale = dev.querySelector('[data-screen]').clientWidth / width;
+            const screenEl = dev.querySelector('[data-screen]');
+            // On a phone each screen is a wide strip beside its counter; on a wider page it sits above it.
+            if (window.matchMedia('(min-width: 640px)').matches) screenEl.style.height = '96px';
+            else screenEl.style.height = '';
+            const scale = screenEl.clientWidth / width;
             dev.querySelector('[data-name]').textContent = device(width);
             dev.querySelector('[data-px]').textContent = `${width}px`;
             dev.querySelector('[data-frame]').style.transform = `scale(${scale})`;
             dev.querySelector('[data-curtain]').style.opacity = '1';
-            dev.querySelector('[data-n]').className = 'font-mono text-2xl font-black tabular-nums';
-            resize(boxes[index], { w: width, h: Math.ceil(SHOWN / scale) });
+            dev.querySelector('[data-n]').className = 'min-w-10 text-center font-mono text-2xl font-black tabular-nums';
+            resize(boxes[index], { w: width, h: Math.ceil(screenEl.clientHeight / scale) });
             setScene(boxes[index], sceneOf(spec));
         });
         info(roundIndex === 0 ? 'Set the counter under each screen: how many dishes in its top row? Then open the shop.' : 'Same menu, three widths. Which prefix is in charge on each?');
@@ -148,7 +153,7 @@ export default async function screens(shell, game, api) {
         devs.forEach((dev, index) => {
             dev.querySelector('[data-curtain]').style.opacity = '0';
             const n = dev.querySelector('[data-n]');
-            n.className = `font-mono text-2xl font-black tabular-nums ${hits[index] ? 'text-neon-lime' : 'text-neon-pink'}`;
+            n.className = `min-w-10 text-center font-mono text-2xl font-black tabular-nums ${hits[index] ? 'text-neon-lime' : 'text-neon-pink'}`;
             n.textContent = hits[index] ? `${round.truth[index]}` : `${late ? '-' : round.call[index]}→${round.truth[index]}`;
         });
         if (ok) {
