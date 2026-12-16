@@ -8,7 +8,9 @@
 //   POST /api/delete   { password }                      -> deletes the account
 // Passwords are stored as PBKDF2-SHA256 hashes with a salt per user. A session is a random token in an
 // HttpOnly cookie; the database keeps only its SHA-256.
-// The accounts (users, sessions, attempts) are shared with Anzan and MidSentence in D1 `shared-accounts` (env.ACCOUNTS);
+// The accounts (users, sessions, attempts) are shared with Anzan, MidSentence and Ayahuasca in D1 `shared-accounts`
+// (env.ACCOUNTS; schema owned by the shared-accounts project). An account made through Google has an empty salt and
+// hash, which no password matches;
 // the game's progress is in its own D1 `tailwind-dojo` (env.DB).
 
 const ITERATIONS = 100000; // the most Workers allows for PBKDF2

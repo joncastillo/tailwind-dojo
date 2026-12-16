@@ -5,11 +5,11 @@
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  // DB: the game's own data (progress). ACCOUNTS: the accounts shared with Anzan and MidSentence; this repository owns
-  // their schema (accounts-migrations/).
+  // DB: the game's own data (progress). ACCOUNTS: the accounts shared with Anzan, MidSentence and Ayahuasca; their schema
+  // is owned by the shared-accounts project.
   "d1_databases": [
     { "binding": "DB", "database_name": "tailwind-dojo", "database_id": "2ead5b6b-8cf4-4a0d-a0dd-466bcee3b67f", "migrations_dir": "migrations" },
-    { "binding": "ACCOUNTS", "database_name": "shared-accounts", "database_id": "14ce29ab-87ba-42a5-aaaa-3ebb28bfe0cd", "migrations_dir": "accounts-migrations" }
+    { "binding": "ACCOUNTS", "database_name": "shared-accounts", "database_id": "14ce29ab-87ba-42a5-aaaa-3ebb28bfe0cd" }
   ],
   // tailwind-dojo is the address people are given. utility-forge is the old one, kept so old links and installed
   // home-screen copies keep working.
