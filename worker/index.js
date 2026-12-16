@@ -1,4 +1,4 @@
-// Accounts for Utility Forge: a username and a password, so progress can follow a player to any device.
+// Accounts for Tailwind Dojo: a username and a password, so progress can follow a player to any device.
 // Everything under /api/ is answered here; every other request is a static file of the game.
 //   POST /api/signup   { username, password }            -> { username, progress }
 //   POST /api/login    { username, password }            -> { username, progress }
@@ -8,6 +8,8 @@
 //   POST /api/delete   { password }                      -> deletes the account
 // Passwords are stored as PBKDF2-SHA256 hashes with a salt per user. A session is a random token in an
 // HttpOnly cookie; the database keeps only its SHA-256.
+// The accounts (users, sessions, attempts) are shared with Anzan and MidSentence in D1 `shared-accounts` (env.ACCOUNTS);
+// the game's progress is in its own D1 `tailwind-dojo` (env.DB).
 
 const ITERATIONS = 100000; // the most Workers allows for PBKDF2
 const SESSION_DAYS = 90;
@@ -51,26 +53,32 @@ function validPassword(password) {
 async function limited(env, request) {
     const key = `ip:${request.headers.get('CF-Connecting-IP') || 'unknown'}`;
     const start = now() - LIMIT.windowSeconds;
-    const row = await env.DB.prepare('SELECT count, window_start FROM attempts WHERE key = ?').bind(key).first();
+    const row = await env.ACCOUNTS.prepare('SELECT count, window_start FROM attempts WHERE key = ?').bind(key).first();
     if (!row || row.window_start < start) {
-        await env.DB.prepare('INSERT INTO attempts (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start').bind(key, now()).run();
+        await env.ACCOUNTS.prepare('INSERT INTO attempts (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start').bind(key, now()).run();
         return false;
     }
     if (row.count >= LIMIT.tries) return true;
-    await env.DB.prepare('UPDATE attempts SET count = count + 1 WHERE key = ?').bind(key).run();
+    await env.ACCOUNTS.prepare('UPDATE attempts SET count = count + 1 WHERE key = ?').bind(key).run();
     return false;
 }
 
 async function startSession(env, userId) {
     const token = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), userId, now() + SESSION_DAYS * 86400).run();
+    await env.ACCOUNTS.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), userId, now() + SESSION_DAYS * 86400).run();
     return cookie(token, SESSION_DAYS * 86400);
 }
 
 async function currentUser(env, request) {
     const token = readCookie(request);
     if (!token) return null;
-    return env.DB.prepare('SELECT users.id, users.username, users.progress, users.salt, users.hash FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?').bind(await sha256(token), now()).first();
+    const user = await env.ACCOUNTS.prepare('SELECT users.id, users.username, users.salt, users.hash FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?').bind(await sha256(token), now()).first();
+    return user && { ...user, progress: await savedProgress(env, user.id) };
+}
+
+// The account is in the shared accounts database, the game's progress in its own (they cannot be joined in one query).
+async function savedProgress(env, userId) {
+    return (await env.DB.prepare('SELECT progress FROM progress WHERE user_id = ?').bind(userId).first())?.progress ?? null;
 }
 
 const progressOf = user => {
@@ -107,7 +115,7 @@ async function api(request, env, path) {
         const hash = await hashPassword(data.password, salt);
         let result;
         try {
-            result = await env.DB.prepare('INSERT INTO users (username, salt, hash, created_at) VALUES (?, ?, ?, ?)').bind(data.username, b64(salt), b64(hash), now()).run();
+            result = await env.ACCOUNTS.prepare('INSERT INTO users (username, salt, hash, created_at) VALUES (?, ?, ?, ?)').bind(data.username, b64(salt), b64(hash), now()).run();
         } catch {
             return fail(409, 'That username is taken.');
         }
@@ -118,16 +126,16 @@ async function api(request, env, path) {
         if (await limited(env, request)) return fail(429, 'Too many tries. Wait ten minutes and try again.');
         const data = await body(request);
         if (!data || !validName(data.username) || typeof data.password !== 'string' || data.password.length > 200) return fail(401, 'Wrong username or password.');
-        const user = await env.DB.prepare('SELECT id, username, salt, hash, progress FROM users WHERE username = ?').bind(data.username).first();
+        const user = await env.ACCOUNTS.prepare('SELECT id, username, salt, hash FROM users WHERE username = ?').bind(data.username).first();
         // Hash even when the user does not exist, so both cases take as long.
         const hash = await hashPassword(data.password, user ? unb64(user.salt) : new Uint8Array(16));
         if (!user || !sameBytes(hash, unb64(user.hash))) return fail(401, 'Wrong username or password.');
-        return json({ username: user.username, progress: progressOf(user) }, 200, { 'Set-Cookie': await startSession(env, user.id) });
+        return json({ username: user.username, progress: progressOf({ progress: await savedProgress(env, user.id) }) }, 200, { 'Set-Cookie': await startSession(env, user.id) });
     }
 
     if (path === '/api/logout' && method === 'POST') {
         const token = readCookie(request);
-        if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+        if (token) await env.ACCOUNTS.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
         return json({ ok: true }, 200, { 'Set-Cookie': cookie('', 0) });
     }
 
@@ -140,7 +148,7 @@ async function api(request, env, path) {
         const data = await body(request);
         const text = data && typeof data.progress === 'object' && data.progress ? JSON.stringify(data.progress) : null;
         if (!text || text.length > MAX_PROGRESS) return fail(400, 'Progress is missing or too large.');
-        await env.DB.prepare('UPDATE users SET progress = ?, progress_at = ? WHERE id = ?').bind(text, now(), user.id).run();
+        await env.DB.prepare('INSERT INTO progress (user_id, progress, progress_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET progress = excluded.progress, progress_at = excluded.progress_at').bind(user.id, text, now()).run();
         return json({ ok: true });
     }
 
@@ -148,7 +156,9 @@ async function api(request, env, path) {
         const data = await body(request);
         if (!data || typeof data.password !== 'string' || data.password.length > 200) return fail(401, 'Wrong password.');
         if (!sameBytes(await hashPassword(data.password, unb64(user.salt)), unb64(user.hash))) return fail(401, 'Wrong password.');
-        await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id)]);
+        // The account is shared with the other sites: deleting it here ends it there too. This game's progress goes with it.
+        await env.ACCOUNTS.batch([env.ACCOUNTS.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id), env.ACCOUNTS.prepare('DELETE FROM users WHERE id = ?').bind(user.id)]);
+        await env.DB.prepare('DELETE FROM progress WHERE user_id = ?').bind(user.id).run();
         return json({ ok: true }, 200, { 'Set-Cookie': cookie('', 0) });
     }
 
