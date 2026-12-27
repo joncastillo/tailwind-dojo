@@ -44,36 +44,42 @@ export function runBuild(root, chapters, chapterIndex) {
     state.build ||= {};
     let index = Math.max(0, steps.findIndex(step => !state.build[step.id]));
     if (steps.every(step => state.build[step.id])) index = 0;
-    let size = 'phone';
+    let size = matchMedia('(min-width: 1024px)').matches ? 'laptop' : 'phone';
     let busy = false;
     let misses = 0;
 
     const el = h(`
 <section class="absolute inset-0 z-30 flex flex-col bg-void-950">
-  <header class="flex shrink-0 items-center gap-3 border-b border-white/10 bg-void-900/95 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
-    <div class="grid size-10 shrink-0 place-items-center rounded-xl font-display text-lg font-black text-void-950" style="background:${chapter.color}">${chapterIndex + 1}</div>
+  <header class="flex shrink-0 items-center gap-2.5 border-b border-white/10 bg-void-900/95 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:gap-3 sm:px-4">
+    <div class="grid size-9 shrink-0 place-items-center rounded-xl font-display text-base font-black text-void-950" style="background:${chapter.color}">${chapterIndex + 1}</div>
     <div class="min-w-0 flex-1">
-      <p class="text-xs font-bold tracking-[0.25em] text-slate-400 uppercase">Workshop &middot; Maneki Ramen</p>
-      <h2 class="truncate text-lg font-bold">${esc(build.title)}</h2>
+      <h2 class="truncate text-base leading-tight font-bold">${esc(build.title)}</h2>
+      <div class="mt-1 flex items-center gap-2">
+        <div data-dots class="flex gap-1"></div>
+        <span class="truncate text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase">Workshop &middot; Maneki Ramen</span>
+      </div>
     </div>
     <div class="flex shrink-0 overflow-hidden rounded-xl border border-white/15 text-sm font-bold">
-      <button data-size="phone" aria-label="Phone width" class="h-11 px-3 outline-0">&#128241;</button>
-      <button data-size="laptop" aria-label="Laptop width" class="h-11 px-3 outline-0">&#128187;</button>
+      <button data-size="phone" aria-label="Phone width" class="h-10 px-3 outline-0">&#128241;</button>
+      <button data-size="laptop" aria-label="Laptop width" class="h-10 px-3 outline-0">&#128187;</button>
     </div>
-    <button data-act="close" aria-label="Close workshop" class="grid size-11 shrink-0 place-items-center rounded-xl border border-white/15 text-slate-300 hover:bg-white/10">&#10005;</button>
+    <button data-act="close" aria-label="Close workshop" class="grid size-10 shrink-0 place-items-center rounded-xl border border-white/15 text-slate-300 hover:bg-white/10">&#10005;</button>
   </header>
   <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
-    <div data-stage class="relative min-h-0 flex-[1.1] overflow-hidden bg-[repeating-conic-gradient(#14142c_0_25%,#101024_0_50%)] bg-[length:20px_20px] lg:flex-[1.4]">
-      <div data-frame class="absolute top-0 left-1/2 origin-top shadow-2xl shadow-black"></div>
-      <span data-width class="pointer-events-none absolute right-2 bottom-2 rounded-md bg-black/70 px-2 py-0.5 font-mono text-xs text-slate-300"></span>
+    <div data-stage class="relative min-h-0 flex-1 overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#1b1b3d,#0b0b1a_70%)] lg:flex-[1.5]">
+      <div data-frame class="absolute left-1/2 origin-top overflow-hidden"></div>
+      <div data-spot class="pointer-events-none absolute rounded-lg opacity-0 transition-[left,top,width,height,opacity] duration-200" style="box-shadow:0 0 0 100vmax rgba(5,5,20,0.62)">
+        <span data-spotlabel class="absolute rounded-md bg-fuchsia-500 px-2 py-0.5 text-[11px] font-black tracking-wide whitespace-nowrap text-white"></span>
+      </div>
+      <span data-width class="pointer-events-none absolute right-2 bottom-2 rounded-md bg-black/70 px-2 py-0.5 font-mono text-[11px] text-slate-300"></span>
     </div>
-    <div class="flex min-h-0 flex-1 flex-col border-t border-white/10 bg-void-900 lg:max-w-md lg:border-t-0 lg:border-l">
-      <div data-panel class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"></div>
-      <footer class="flex shrink-0 items-center gap-2 border-t border-white/10 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div class="flex shrink-0 flex-col gap-2.5 border-t border-white/10 bg-void-900 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 lg:w-[26rem] lg:shrink-0 lg:justify-center lg:gap-4 lg:border-t-0 lg:border-l lg:pb-4">
+      <div data-panel class="flex min-h-0 flex-col gap-2.5"></div>
+      <div data-footer class="flex shrink-0 items-center gap-2">
         <button data-act="hint" class="h-12 rounded-xl border border-white/15 px-4 font-semibold hover:bg-white/10">Hint</button>
-        <span data-progress class="flex-1 text-center font-mono text-sm text-slate-500"></span>
-        <button data-act="check" class="h-12 rounded-xl px-6 font-black text-void-950 hover:brightness-110 disabled:opacity-40" style="background:${chapter.color}">Check</button>
-      </footer>
+        <p data-say class="min-w-0 flex-1 text-xs leading-snug text-slate-400 sm:text-sm"></p>
+        <button data-act="check" class="h-12 shrink-0 rounded-xl px-6 font-black text-void-950 hover:brightness-110 disabled:opacity-40" style="background:${chapter.color}">Check</button>
+      </div>
     </div>
   </div>
   <div data-judge class="pointer-events-none absolute top-0 left-0 size-0 overflow-hidden opacity-0" aria-hidden="true"></div>
@@ -90,15 +96,62 @@ export function runBuild(root, chapters, chapterIndex) {
         const typed = () => panel.querySelector('[data-input]')?.value || '';
         const baseMap = () => classMap([...before, ...steps.slice(0, index)]);
 
+        let scale = 1;
         function fit() {
             const width = SIZES[size];
-            const scale = Math.min(1, (stage.clientWidth - 16) / width);
+            const phone = size === 'phone';
+            const gap = 14;
+            scale = Math.min(1, (stage.clientWidth - gap * 2) / width);
+            const room = Math.max(160, stage.clientHeight - gap * 2);
+            frame.style.top = `${gap}px`;
             frame.style.transform = `translateX(-50%) scale(${scale})`;
-            resize(preview, { w: width, h: Math.max(200, Math.floor(stage.clientHeight / scale)) });
-            $('[data-width]').textContent = `${width}px wide`;
+            frame.style.borderRadius = phone ? '26px' : '10px';
+            frame.style.boxShadow = `0 0 0 ${phone ? 7 : 3}px #26264a, 0 24px 60px rgba(0,0,0,0.65)`;
+            resize(preview, { w: width, h: Math.floor(room / scale) });
+            $('[data-width]').textContent = `${phone ? 'Phone' : 'Laptop'} \u00b7 ${width}px`;
             el.querySelectorAll('[data-size]').forEach(button => {
                 button.style.background = button.dataset.size === size ? 'rgba(255,255,255,0.15)' : '';
             });
+        }
+
+        // A dimmed veil with a hole over the part being styled, followed every frame: the page changes as you type.
+        const spot = $('[data-spot]');
+        const spotLabel = $('[data-spotlabel]');
+        let frameId = 0;
+        function follow() {
+            frameId = requestAnimationFrame(follow);
+            const step = steps[index];
+            const nodes = step && preview.doc ? elements(preview, step.t).filter(node => node.isConnected) : [];
+            if (!nodes.length) {
+                spot.style.opacity = '0';
+                return;
+            }
+            const view = frame.getBoundingClientRect();
+            const base = stage.getBoundingClientRect();
+            let left = Infinity;
+            let top = Infinity;
+            let right = -Infinity;
+            let bottom = -Infinity;
+            for (const node of nodes) {
+                const box = node.getBoundingClientRect();
+                if (!box.width && !box.height) continue;
+                left = Math.min(left, view.left + box.left * scale);
+                top = Math.min(top, view.top + box.top * scale);
+                right = Math.max(right, view.left + box.right * scale);
+                bottom = Math.max(bottom, view.top + box.bottom * scale);
+            }
+            left = Math.max(left - 4, view.left);
+            top = Math.max(top - 4, view.top);
+            right = Math.min(right + 4, view.right);
+            bottom = Math.min(bottom + 4, view.bottom);
+            if (!(right > left && bottom > top)) {
+                spot.style.opacity = '0';
+                return;
+            }
+            Object.assign(spot.style, { opacity: '1', left: `${left - base.left}px`, top: `${top - base.top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+            spotLabel.textContent = `${step.t}${nodes.length > 1 ? ` \u00d7 ${nodes.length}` : ''}`;
+            const beside = base.right - right > 120;
+            Object.assign(spotLabel.style, beside ? { left: 'calc(100% + 6px)', top: '0px', bottom: '' } : top - base.top > 26 ? { left: '0px', top: '-24px', bottom: '' } : { left: '0px', top: '', bottom: '-24px' });
         }
 
         function showTarget() {
@@ -123,7 +176,8 @@ export function runBuild(root, chapters, chapterIndex) {
             if (!step) return;
             applyValues(preview, { [step.t]: typed() });
             const code = panel.querySelector('[data-code]');
-            if (code) code.innerHTML = `class="<span class="text-slate-500">${esc(elements(preview, step.t)[0]?.dataset.base || '')}</span> <b class="text-neon-gold">${esc(typed())}</b>"`;
+            const base = elements(preview, step.t)[0]?.dataset.base || '';
+            if (code) code.textContent = base ? `already on it: ${base}` : 'nothing on it yet';
             panel.querySelectorAll('[data-chip]').forEach(chip => {
                 const on = tokensOf(typed()).includes(chip.dataset.chip);
                 chip.style.background = on ? chapter.color : '';
@@ -141,25 +195,28 @@ export function runBuild(root, chapters, chapterIndex) {
                 style.textContent = '[data-now]{outline:2px dashed #ff4fd8 !important;outline-offset:3px !important}';
                 preview.doc.head.append(style);
             }
-            $('[data-progress]').textContent = step ? `${index + 1} / ${steps.length}` : 'done';
-            $('[data-act="check"]').classList.toggle('hidden', !step);
-            $('[data-act="hint"]').classList.toggle('hidden', !step);
+            $('[data-dots]').innerHTML = steps.map((item, at) => `<span class="size-2 rounded-full" style="background:${state.build[item.id] ? chapter.color : at === index ? '#ffffff' : 'rgba(255,255,255,0.18)'}"></span>`).join('');
+            $('[data-footer]').classList.toggle('hidden', !step);
+            say('');
             if (!step) return renderDone();
             // A step about wider screens is shown on the wider screen.
             const wide = /(^|\s)(md|lg|xl|2xl):/.test(step.answer);
-            if ((size === 'laptop') !== wide) {
-                size = wide ? 'laptop' : 'phone';
+            if (wide && size !== 'laptop') {
+                size = 'laptop';
                 fit();
             }
             const count = elements(preview, step.t).length;
             const chips = shuffle([...new Set([...tokensOf(step.answer), ...step.decoys])]);
             panel.innerHTML = `
-<p class="text-xs font-bold tracking-widest uppercase" style="color:${chapter.color}">Step ${index + 1} of ${steps.length} &middot; ${esc(step.t)}${count > 1 ? ` &times; ${count}` : ''}</p>
-<p class="mt-2 text-base leading-snug text-slate-100">${esc(step.say)}</p>
-<p data-say class="mt-2 min-h-10 text-sm leading-snug text-slate-300"></p>
-<pre data-code class="mt-1 overflow-hidden rounded-xl bg-black/50 p-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-300"></pre>
-<input data-input type="text" value="${esc(state.build[step.id] || '')}" placeholder="type classes, or tap them below" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Classes for this part of the page" class="mt-3 h-12 w-full rounded-xl border border-white/20 bg-black/40 px-3 font-mono text-base text-white outline-0 placeholder:text-slate-600 focus:border-white/60">
-<div class="mt-3 flex flex-wrap gap-2">${chips.map(chip => `<button data-chip="${esc(chip)}" class="min-h-10 rounded-lg border border-white/15 px-3 font-mono text-sm outline-0 active:scale-95">${esc(chip)}</button>`).join('')}</div>`;
+<div>
+  <p class="text-[11px] font-bold tracking-widest uppercase" style="color:${chapter.color}">Step ${index + 1} of ${steps.length}</p>
+  <p class="mt-1 text-[15px] leading-snug font-medium text-slate-100 sm:text-base">${esc(step.say)}</p>
+</div>
+<label class="block rounded-xl border border-white/15 bg-black/40 px-3 py-1.5 focus-within:border-white/40">
+  <span data-code class="block truncate font-mono text-[11px] leading-5 text-slate-500"></span>
+  <input data-input type="text" value="${esc(state.build[step.id] || '')}" placeholder="type classes, or tap them below" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Classes for this part of the page" class="block h-9 w-full bg-transparent font-mono text-base text-white outline-0 placeholder:text-slate-600">
+</label>
+<div class="flex flex-wrap content-start gap-1.5">${chips.map(chip => `<button data-chip="${esc(chip)}" class="h-9 rounded-lg border border-white/15 px-2.5 font-mono text-[13px] outline-0 active:scale-95">${esc(chip)}</button>`).join('')}</div>`;
             apply();
             showTarget();
             if (!matchMedia('(pointer: coarse)').matches) panel.querySelector('[data-input]').focus();
@@ -171,24 +228,24 @@ export function runBuild(root, chapters, chapterIndex) {
             const last = chapterIndex === chapters.length - 1;
             panel.innerHTML = `
 <div class="flex items-start gap-3">
-  <img src="/art/cameo-cat.webp" alt="" class="size-20 shrink-0 object-contain">
-  <div><p class="text-xl font-black">${last ? 'The page is finished.' : 'That part is built.'}</p>
-  <p class="mt-1 text-sm leading-snug text-slate-300">${last ? 'Every class on Maneki Ramen is one you put there. Copy the file out and open it anywhere: it is a real web page.' : `Chef Maneki approves. Scroll the page above: everything you have built so far is on it, and it stays there.`}</p></div>
+  <img src="/art/cameo-cat.webp" alt="" class="size-16 shrink-0 object-contain">
+  <div><p class="text-lg font-black">${last ? 'The page is finished.' : 'That part is built.'}</p>
+  <p class="mt-0.5 text-sm leading-snug text-slate-300">${last ? 'Every class on Maneki Ramen is one you put there. Copy the file out and open it anywhere: it is a real web page.' : 'Chef Maneki approves. Scroll the page: everything you have built so far is on it.'}</p></div>
 </div>
-<div class="mt-4 grid gap-2">
-  <button data-act="copy" class="h-12 rounded-xl border border-white/20 font-bold hover:bg-white/10">Copy the page as HTML</button>
-  <button data-act="again" class="h-12 rounded-xl border border-white/20 font-bold hover:bg-white/10">Do these steps again</button>
-  <button data-act="close" class="h-12 rounded-xl font-black text-void-950" style="background:${chapter.color}">Back to the map</button>
+<div class="grid gap-2">
+  <button data-act="copy" class="h-11 rounded-xl border border-white/20 font-bold hover:bg-white/10">Copy the page as HTML</button>
+  <div class="grid grid-cols-2 gap-2">
+    <button data-act="again" class="h-11 rounded-xl border border-white/20 font-bold hover:bg-white/10">Do it again</button>
+    <button data-act="close" class="h-11 rounded-xl font-black text-void-950" style="background:${chapter.color}">Back to the map</button>
+  </div>
 </div>
-<p data-say class="mt-3 min-h-6 text-sm text-slate-400"></p>`;
+<p data-say-done class="min-h-5 text-sm text-slate-400"></p>`;
         }
 
-        const say = (html, tone = 'text-slate-300') => {
-            const node = panel.querySelector('[data-say]');
-            if (node) {
-                node.className = node.className.replace(/text-\S+-\d+|text-neon-\w+/, tone);
-                node.innerHTML = html;
-            }
+        const say = (html, tone = 'text-slate-400') => {
+            const node = panel.querySelector('[data-say-done]') || $('[data-say]');
+            node.className = `${node.hasAttribute('data-say-done') ? 'min-h-5 text-sm' : 'min-w-0 flex-1 text-xs leading-snug sm:text-sm'} ${tone}`;
+            node.innerHTML = html;
         };
 
         // Every computed style of the target, at each width.
@@ -236,7 +293,7 @@ export function runBuild(root, chapters, chapterIndex) {
             if (busy || !step) return;
             busy = true;
             $('[data-act="check"]').disabled = true;
-            say('Checking on a phone, a tablet and a laptop&hellip;', 'text-slate-400');
+            say('Checking on a phone, a tablet and a laptop&hellip;');
             const result = await judge(step, typed());
             busy = false;
             $('[data-act="check"]').disabled = false;
@@ -276,6 +333,7 @@ export function runBuild(root, chapters, chapterIndex) {
         function close() {
             document.removeEventListener('keydown', onKey, true);
             window.removeEventListener('resize', fit);
+            cancelAnimationFrame(frameId);
             el.remove();
             resolve(steps.every(step => state.build[step.id]) ? 'done' : 'closed');
         }
@@ -336,6 +394,7 @@ export function runBuild(root, chapters, chapterIndex) {
             if (!el.isConnected) return;
             fit();
             render();
+            follow();
         });
         // For the self-test: the judge and the steps.
         el.__build = { steps, judge, goto: at => ((index = at), render()), check, setTyped: text => ((panel.querySelector('[data-input]').value = text), apply()) };
