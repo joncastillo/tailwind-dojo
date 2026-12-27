@@ -1,4 +1,4 @@
-// Class Barber: the customers. Each one brings a real element; every class on it is a hair on the creature's head.
+// Class Barber: the customers. Each one brings a real element; every class on it is a hair on the customer's head (the faces are in src/games/customers.js).
 // html: the markup shown beside the head (a 300px-wide stage); {c} is replaced by the hairs still on the element
 //       marked data-t. shown: classes the element always has and that matter for the answer (printed greyed out).
 // hairs: c the class, dead true when plucking it changes NOTHING you can see, why one line (shown after a pluck).
@@ -88,11 +88,11 @@ export const ROUNDS = [
     }
 ];
 
-// What the creature says.
+// What the customer says.
 export const LINES = {
     good: ['Hmph. Did not need that one.', '...fine.', 'Lighter already.', 'Was that even mine?', 'Acceptable.', 'Do not get cocky.'],
     bad: ['OW! That one was LOAD-BEARING!', 'I NEEDED that!', 'My layout! My beautiful layout!', 'That is coming out of your tip.', 'Do you pluck with your EYES closed?'],
     weak: ['Is that all you have got?', 'Pull it like you mean it.', 'That tickled.'],
-    done: ['Not bad. For an amateur.', 'I can feel the breeze.', 'Next customer. Same head.', 'Clean. I hate that I like it.'],
+    done: ['Not bad. For an amateur.', 'I can feel the breeze.', 'Next customer. Worse face, probably.', 'Clean. I hate that I like it.'],
     late: ['Too slow! I am growing them back out of spite.', 'Time is up. So is my patience.']
 };
